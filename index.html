@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>برا السالفة</title>
+
+<style>
+body {
+  font-family: Arial;
+  background: linear-gradient(135deg,#141e30,#243b55);
+  color: white;
+  text-align: center;
+  padding: 20px;
+}
+
+.container {
+  max-width: 420px;
+  margin: auto;
+  background: rgba(255,255,255,0.05);
+  padding: 20px;
+  border-radius: 15px;
+}
+
+input, button, select {
+  width: 90%;
+  padding: 10px;
+  margin: 6px;
+  border-radius: 10px;
+  border: none;
+  text-align: center;
+}
+
+button {
+  background: #00c6ff;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #0072ff;
+  color: white;
+}
+
+.big {
+  background: red;
+  color: white;
+  font-size: 20px;
+  padding: 15px;
+}
+
+.hidden { display: none; }
+
+.card { font-size: 22px; margin-top: 20px; }
+
+/* تأثيرات */
+.correct {
+  background: #00ff88;
+  color: black;
+  font-size: 26px;
+  padding: 20px;
+  border-radius: 15px;
+  animation: pop 0.4s ease;
+}
+
+.wrong {
+  background: #ff4d4d;
+  font-size: 26px;
+  padding: 20px;
+  border-radius: 15px;
+  animation: shake 0.4s ease;
+}
+
+@keyframes pop {
+  0% {transform: scale(0.7);}
+  100% {transform: scale(1);}
+}
+
+@keyframes shake {
+  0% {transform: translateX(0);}
+  25% {transform: translateX(-5px);}
+  50% {transform: translateX(5px);}
+  75% {transform: translateX(-5px);}
+  100% {transform: translateX(0);}
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎮 برا السالفة</h1>
+
+<div class="container" id="setup">
+  <input type="number" id="count" placeholder="عدد اللاعبين">
+  <button onclick="createInputs()">التالي</button>
+  <div id="names"></div>
+</div>
+
+<div class="container hidden" id="roles">
+  <h2 id="turn"></h2>
+  <div class="card" id="roleText"></div>
+  <button onclick="reveal()">عرض</button>
+  <button onclick="nextRole()" id="nextRoleBtn" class="hidden">التالي</button>
+</div>
+
+<div class="container hidden" id="questions">
+  <h2>🎤 الأسئلة</h2>
+  <div class="card" id="qText"></div>
+  <button onclick="nextQuestion()">التالي</button>
+</div>
+
+<div class="container hidden" id="voting">
+  <h2 id="voteTurn"></h2>
+  <select id="voteSelect"></select>
+  <button onclick="submitVote()">تصويت</button>
+</div>
+
+<div class="container hidden" id="revealOut">
+  <button class="big" onclick="showOutsider()">🚨 إظهار الكلب الي برا السالفة</button>
+
+  <div id="outsiderText" class="card"></div>
+
+  <button id="nextGuessBtn" class="hidden" onclick="goToGuess()">
+    ➡️ التالي للتخمين
+  </button>
+</div>
+
+<div class="container hidden" id="guess">
+  <h2>🎯 خمن الدولة</h2>
+  <select id="guessSelect"></select>
+  <button onclick="submitGuess()">تأكيد</button>
+</div>
+
+<div class="container hidden" id="result">
+  <div id="final"></div>
+  <button onclick="restart()">🔄 إعادة</button>
+</div>
+
+<script>
+const countries = ["السعودية","مصر","الإمارات","الكويت","قطر","فرنسا","إيطاليا","ألمانيا","أمريكا","كندا","اليابان","الصين","الهند"];
+
+let players=[], scores=[], current=0, outsider=0, secret="";
+let questionCount=0, votes=[], voteIndex=0;
+
+function createInputs(){
+  let count=document.getElementById("count").value;
+  let html="";
+  for(let i=0;i<count;i++){
+    html+=`<input id="p${i}" placeholder="اسم اللاعب ${i+1}">`;
+  }
+  html+=`<button onclick="start()">ابدأ</button>`;
+  names.innerHTML=html;
+}
+
+function start(){
+  players=[]; scores=[];
+  let count=document.getElementById("count").value;
+
+  for(let i=0;i<count;i++){
+    let name=document.getElementById("p"+i).value||"لاعب "+(i+1);
+    players.push(name);
+    scores.push(0);
+  }
+
+  localStorage.setItem("players",JSON.stringify(players));
+
+  outsider=Math.floor(Math.random()*players.length);
+  secret=countries[Math.floor(Math.random()*countries.length)];
+
+  setup.classList.add("hidden");
+  roles.classList.remove("hidden");
+  updateTurn();
+}
+
+function updateTurn(){
+  turn.innerText=players[current];
+  roleText.innerText="";
+  nextRoleBtn.classList.add("hidden");
+}
+
+function reveal(){
+  roleText.innerText = current===outsider ? "😈 أنت برا السالفة!" : "🌍 "+secret;
+  nextRoleBtn.classList.remove("hidden");
+}
+
+function nextRole(){
+  current++;
+  if(current>=players.length){
+    roles.classList.add("hidden");
+    questions.classList.remove("hidden");
+    nextQuestion();
+    return;
+  }
+  updateTurn();
+}
+
+function nextQuestion(){
+  if(questionCount>=4){
+    questions.classList.add("hidden");
+    startVoting();
+    return;
+  }
+  let a=Math.floor(Math.random()*players.length);
+  let b=Math.floor(Math.random()*players.length);
+  while(a===b) b=Math.floor(Math.random()*players.length);
+
+  qText.innerText=players[a]+" اسأل "+players[b];
+  questionCount++;
+}
+
+function startVoting(){
+  voteIndex=0; votes=[];
+  voting.classList.remove("hidden");
+  loadVote();
+}
+
+function loadVote(){
+  voteTurn.innerText="🗳️ دور التصويت: "+players[voteIndex];
+  voteSelect.innerHTML="";
+  players.forEach((p,i)=>{
+    if(i!==voteIndex){
+      voteSelect.innerHTML+=`<option value="${i}">${p}</option>`;
+    }
+  });
+}
+
+function submitVote(){
+  votes[voteIndex]=parseInt(voteSelect.value);
+  voteIndex++;
+  if(voteIndex>=players.length){
+    voting.classList.add("hidden");
+    revealOut.classList.remove("hidden");
+  } else loadVote();
+}
+
+function showOutsider(){
+  document.getElementById("outsiderText").innerHTML =
+    "<h1>😈 الكلب برا السالفة: " + players[outsider] + "</h1>";
+
+  document.getElementById("nextGuessBtn").classList.remove("hidden");
+}
+
+function goToGuess(){
+  document.getElementById("revealOut").classList.add("hidden");
+  document.getElementById("guess").classList.remove("hidden");
+
+  let opts=[secret];
+
+  while(opts.length<8){
+    let r=countries[Math.floor(Math.random()*countries.length)];
+    if(!opts.includes(r)) opts.push(r);
+  }
+
+  opts.sort(()=>Math.random()-0.5);
+
+  guessSelect.innerHTML="";
+  opts.forEach(o=> guessSelect.innerHTML+=`<option>${o}</option>`);
+}
+
+function submitGuess(){
+  let guessVal=guessSelect.value;
+
+  guess.classList.add("hidden");
+  result.classList.remove("hidden");
+
+  if(guessVal===secret){
+    scores[outsider]++;
+    final.innerHTML="✅ صح!";
+    final.className="correct";
+    if(navigator.vibrate) navigator.vibrate(200);
+  } else {
+    final.innerHTML="❌ غلط!";
+    final.className="wrong";
+  }
+
+  votes.forEach((v,i)=>{
+    if(v===outsider) scores[i]++;
+  });
+
+  setTimeout(()=>{
+    let text="<h2>🏆 النقاط</h2><br>";
+    players.forEach((p,i)=> text+=p+": "+scores[i]+"<br>");
+    final.className="";
+    final.innerHTML=text;
+  },2000);
+}
+
+function restart(){
+  const saved=localStorage.getItem("players");
+
+  if(saved){
+    players=JSON.parse(saved);
+    scores=new Array(players.length).fill(0);
+    current=0; questionCount=0;
+
+    outsider=Math.floor(Math.random()*players.length);
+    secret=countries[Math.floor(Math.random()*countries.length)];
+
+    result.classList.add("hidden");
+    roles.classList.remove("hidden");
+    updateTurn();
+  }
+}
+</script>
+
+</body>
+</html>
